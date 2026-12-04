@@ -2,7 +2,7 @@
 
 Rust benchmark runner for macOS and Linux.
 
-The roadmap, [docs/roadmap.md](docs/roadmap.md), holds all current and future work; its Status is the resume point.
+The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work.
 
 ## Build, test, and check
 

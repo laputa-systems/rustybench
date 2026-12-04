@@ -15,7 +15,7 @@ harness for each target:
 
 ```toml
 [dev-dependencies]
-rustybench = "0.5"
+rustybench = "0.6"
 
 [[bench]]
 name = "example"
@@ -84,7 +84,7 @@ name is its module path and function name. Set `name` to change the leaf name.
 
 Use `args` for runtime variants, and `types` or `consts` for generic variants.
 See the [benchmarking guide](docs/benchmarking.md) and
-[`bench` attribute reference](https://docs.rs/rustybench/0.5.0/rustybench/attr.bench.html)
+[`bench` attribute reference](https://docs.rs/rustybench/0.6.0/rustybench/attr.bench.html)
 for examples, thread counts, and sample limits.
 
 ## Count work and allocations
@@ -146,7 +146,7 @@ Install the `rustybench` command-line tool for baseline collection, comparison,
 and budget checks. Collect one benchmark target per command:
 
 ```sh
-cargo +nightly-2026-11-09 install rustybench --version 0.5.0 --locked
+cargo +nightly-2026-11-09 install rustybench --version 0.6.0 --locked
 rustybench baseline --root . -- cargo +nightly-2026-11-09 bench --bench example
 rustybench diff BASELINE CANDIDATE
 rustybench check BUDGET CANDIDATE
@@ -158,12 +158,12 @@ baseline files. `check` treats the first file as metric ceilings and requires
 both files to contain the same benchmark names. Use `rustybench --help` for
 options and the [command reference](docs/commands.md) for collection limitations.
 
-The Linux Docker/`strace` diagnostic, `rustybench syscalls`, currently fails at
-image-build dispatch. Its repairs are tracked in [TODO.md](TODO.md).
+`rustybench syscalls` is a Linux-only Docker and `strace` diagnostic; see the
+[command reference](docs/commands.md#syscall-diagnostic).
 
 ## More documentation
 
-- [Rust API reference](https://docs.rs/rustybench/0.5.0)
+- [Rust API reference](https://docs.rs/rustybench/0.6.0)
 - [Benchmarking guide](https://github.com/laputa-systems/rustybench/blob/main/docs/benchmarking.md)
 - [Command reference](https://github.com/laputa-systems/rustybench/blob/main/docs/commands.md)
 - [JSON reports and baselines](https://github.com/laputa-systems/rustybench/blob/main/docs/reports.md)

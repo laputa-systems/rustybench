@@ -533,12 +533,12 @@ fn has_ignore_attribute(tokens: &[TokenTree]) -> bool {
 
 /// Lists of comma-separated `#[cfg]` parameters.
 fn pre_main_attrs() -> String {
-    "#[used] #[cfg_attr(windows, unsafe(link_section = \".CRT$XCU\"))] #[cfg_attr(any(target_os = \"android\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"fuchsia\", target_os = \"haiku\", target_os = \"illumos\", target_os = \"linux\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"wasi\", target_os = \"emscripten\"), unsafe(link_section = \".init_array\"))] #[cfg_attr(any(target_os = \"ios\", target_os = \"macos\", target_os = \"tvos\", target_os = \"watchos\"), unsafe(link_section = \"__DATA,__mod_init_func,mod_init_funcs\"))]".to_owned()
+    "#[used] #[cfg_attr(target_os = \"linux\", unsafe(link_section = \".init_array\"))] #[cfg_attr(target_os = \"macos\", unsafe(link_section = \"__DATA,__mod_init_func,mod_init_funcs\"))]".to_owned()
 }
 
 fn unsupported_error(attr_name: &str) -> String {
     format!(
-        "#[cfg(not(any(windows, target_os = \"android\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"fuchsia\", target_os = \"haiku\", target_os = \"illumos\", target_os = \"linux\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"wasi\", target_os = \"emscripten\", target_os = \"ios\", target_os = \"macos\", target_os = \"tvos\", target_os = \"watchos\"))) ] ::std::compile_error!({});",
+        "#[cfg(not(any(target_os = \"linux\", target_os = \"macos\")))] ::std::compile_error!({});",
         tokens::string_literal(&format!(
             "Unsupported target OS for `#[rustybench::{attr_name}]`"
         ))

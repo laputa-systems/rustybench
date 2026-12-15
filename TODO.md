@@ -39,7 +39,7 @@ Next: 42
 ### RUST-37 · P3 · Emit a JSON report for an empty selection
 
 - **Area:** runner
-- **Where:** src/rustybench.rs:114; docs/reports.md:5
+- **Where:** src/rustybench.rs:116; docs/reports.md:5
 - **Problem:** On 6bc9d297, the built collector fixture run with RUSTYBENCH_FIXTURE_CHILD=1 and --bench --format json definitely_no_matching_benchmark exits 0 with zero stdout bytes. With --exact collector::stable and the same JSON format it emits a schema-1 object. The early return for an empty filtered tree bypasses report serialization, so a JSON consumer cannot decode a successful empty selection.
 - **Recommendation:** Emit a schema-1 object with an empty benchmarks array for an empty timed selection; exercise both empty and matching selections through the built runner.
 - **Fix with:** error-model
@@ -58,7 +58,7 @@ Next: 42
 
 - **Area:** benchmarks
 - **Where:** benches/bench.rs; src/bin/rustybench.rs; docs/reports.md
-- **Problem:** Baseline collection records wall time but the existing target does not isolate CLI startup, collection, comparison or process-tree resource cost. Three historical macOS files use different inventories and are not interleaved or qualified as budgets; raw process resources are not retained in baselines.
+- **Problem:** Baseline collection records wall time but the existing target does not isolate CLI startup, collection, comparison or process-tree resource cost. The three historical macOS files do not share one inventory (two cover ordinary workloads, one covers ignored harness controls) and are not interleaved or qualified as budgets; raw process resources are not retained in baselines.
 - **Recommendation:** Add a checked realistic report corpus and separate collector, diff and check workloads; measure process-tree resources and interleaved reference pairs with a host gate and attribution tools before proposing limits.
 - **Fix with:** refactor-benchmarks
 - **Effort:** M

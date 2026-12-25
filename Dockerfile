@@ -67,11 +67,16 @@ ENV PATH="/opt/llvm-musl/bin:/root/.cargo/bin:$PATH" \
 RUN llvm-strip --strip-debug /usr/lib/libc.a
 RUN llvm-strip --strip-debug /usr/lib/crt*.o /usr/lib/[S]*.o 2>/dev/null || true
 
-RUN rustup toolchain install nightly-2026-09-15 \
+# The channel comes from rust-toolchain.toml, so the image holds the toolchain
+# that rustup selects in the mounted repository.
+COPY rust-toolchain.toml /workspace/
+RUN channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' /workspace/rust-toolchain.toml)" \
+    && rustup toolchain install "$channel" \
     --target x86_64-unknown-linux-musl \
     --target aarch64-unknown-linux-musl \
     --component rust-src \
-    --component llvm-tools-preview
+    --component llvm-tools-preview \
+    && rustup default "$channel"
 
 # Host proc-macro crates are dynamically linked while Cargo builds. Make the
 # Alpine libc and libgcc_s names visible in rustc's musl host target directory.

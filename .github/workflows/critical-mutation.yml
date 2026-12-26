@@ -54,6 +54,7 @@ jobs:
         with:
           tools: kache
           lock: .github/tools.lock.json
+          install-musl-loader: 'false'
       - id: repomod-kache
         uses: laputa-systems/buildlib/kache-restore@v0.17.0
         with:

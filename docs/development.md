@@ -27,5 +27,21 @@ comparison and planning functions without publishing.
 Coverage does not establish assertion quality. A missing mutation gate or an
 unconfirmed timeout is not a passing mutation result.
 
+The path-filtered critical statistics mutation workflow uses cargo-mutants
+27.1.0 on native Linux ARM64 musl. Its configured scope is the statistics
+aggregation, median selection and sample collection functions; it prints
+inventory and selected counts for each function, proves actual diff selection
+and mismatch rejection, and checks an isolated real timeout at two bounds
+before testing product mutants. Product timeouts, unexplained survivors and
+missing outcome records fail the gate. The entire job is capped at ten runner
+minutes; the product trial is capped separately.
+
+The runner is a Bash boundary around cargo-mutants, Git and jq. This checkout
+pins Kache via Buildlib but has no consumer XSH/XSHT runtime lock or shared
+mutation runner; Buildlib's setup uses its own pinned XSH internally without
+exporting it to consumer scripts. Keep the native tool receipt stable rather
+than introducing an unqualified XSH dependency for this diagnostic alone.
+
+
 The repository's supported targets, public names, timing backend, and schema
 constraints are summarized in [AGENTS.md](../AGENTS.md).

@@ -53,6 +53,15 @@ cargo mutants "${args[@]}" --list --json > "$work/critical.json"
 jq -e 'type == "array" and length > 0' "$work/critical.json"
 jq -r '.[].name' "$work/critical.json" | LC_ALL=C sort > "$work/critical.txt"
 
+families=(compute_stats slice_middle iter_count total_duration sorted_samples)
+for family in "${families[@]}"; do
+    count=$(grep -Ec "(::| in |replace )${family}([ <]|$)" "$work/critical.txt") || {
+        printf 'Critical function has no enumerated mutants: %s\n' "$family" >&2
+        exit 1
+    }
+    printf 'critical family %s: %s mutants\n' "$family" "$count"
+done
+
 # Positive and negative real-tool diff controls. The old line is a deliberate
 # arithmetic fault, the added line is the exact source preimage being qualified.
 line=$(grep -nF 'picos: sum / median_samples.len() as u128,' src/benchmark/mod.rs | cut -d: -f1)
@@ -99,6 +108,10 @@ cargo mutants "${run_args[@]}" --list --json > "$work/selected.json"
 jq -r '.[].name' "$work/selected.json" | LC_ALL=C sort > "$work/selected.txt"
 test -s "$work/selected.txt"
 if [ "$whole" = 1 ]; then cmp "$work/critical.txt" "$work/selected.txt"; fi
+for family in "${families[@]}"; do
+    count=$(grep -Ec "(::| in |replace )${family}([ <]|$)" "$work/selected.txt") || count=0
+    printf 'selected family %s: %s mutants\n' "$family" "$count"
+done
 
 # Real timeout control: a tiny standalone native crate, with one mutant that
 # changes a completion predicate and thus hangs its only test. This control

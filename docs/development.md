@@ -53,7 +53,10 @@ framing failure, independently reproduced on unchanged `b518634c`. In the
 both pre-change and candidate parent tests exited 101; the ignored JSON child
 probe exited 0 and emitted a valid schema-1 report for both identities, but
 musl's libtest progress prefix appeared on the same line as that report. The
-test's whole-line parser therefore found no JSON. The probe now puts the report
-on its own line; the parser, product report format, ordinary full tests, and
-full native mutation baseline remain unchanged. The corrected native trial
+test's whole-line parser therefore found no JSON. The first corrected run reached
+the expected-name assertion and exposed the same prefix on the first terse
+listing line, also visible in both exact diagnostic child outputs. The probe
+now separates each format's actual output from libtest's prefix, not just JSON.
+The parsers, assertions, product report format, ordinary full tests, and full
+native mutation baseline remain unchanged. The corrected native trial
 must establish the actual outcome.

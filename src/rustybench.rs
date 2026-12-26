@@ -875,13 +875,13 @@ mod tests {
             .sample_count(1)
             .sample_size(1);
         runner.filters.include(Filter::Regex(Regex::new("colliding_types").unwrap()));
+        // libtest may print the test name and progress marker without a
+        // newline. Keep each format's actual output on its own line.
+        println!();
         match std::env::var("RUSTYBENCH_PROBE_FORMAT").unwrap().as_str() {
             "terse" => runner.run_action(Action::ListTerse),
             "human" => runner.run_benches(),
             "json" => {
-                // libtest may print the test name and progress marker without
-                // a newline. Keep the actual report on its own line in this probe.
-                println!();
                 runner.output_format = OutputFormat::Json;
                 runner.run_benches();
             }

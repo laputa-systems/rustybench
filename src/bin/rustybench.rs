@@ -190,13 +190,17 @@ fn print_help(program: &OsStr) {
     );
 }
 
+fn resolve_root(root: Option<PathBuf>) -> Result<PathBuf, String> {
+    match root {
+        Some(root) => Ok(root),
+        None => env::current_dir().map_err(|error| format!("could not determine current directory: {error}")),
+    }
+}
+
 fn baseline(arguments: Vec<OsString>) -> Result<(), String> {
     let (option_arguments, command) = split_command(arguments);
     let options = parse_baseline_options(option_arguments, command)?;
-    let root = options
-        .root
-        .clone()
-        .unwrap_or_else(|| env::current_dir().expect("current directory is available"));
+    let root = resolve_root(options.root.clone())?;
     let path = options.baseline.clone().unwrap_or_else(|| {
         let (host, _, _) = host_info();
         let suffix = options
@@ -397,11 +401,10 @@ fn run_benchmark(
     }
     std::io::stderr().write_all(&output.stderr)
         .map_err(|error| format!("could not relay benchmark diagnostics: {error}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    parse_benchmark_reports(&stdout)
+    parse_benchmark_reports(&output.stdout)
 }
 
-fn parse_benchmark_reports(stdout: &str) -> Result<BenchmarkReport, String> {
+fn parse_benchmark_reports(stdout: &[u8]) -> Result<BenchmarkReport, String> {
     #[derive(Deserialize)]
     struct Header {
         schema: Option<u32>,
@@ -410,7 +413,23 @@ fn parse_benchmark_reports(stdout: &str) -> Result<BenchmarkReport, String> {
     let mut benchmarks = Vec::new();
     let mut names = FxHashSet::default();
     let mut report_count = 0;
-    for line in stdout.lines().map(str::trim).filter(|line| line.starts_with('{')) {
+    for raw in stdout.split(|&byte| byte == b'\n') {
+        let line = match std::str::from_utf8(raw) {
+            Ok(line) => line.trim(),
+            Err(error) => {
+                // Ignore unrelated text as before, but never repair JSON-shaped
+                // lines: replacement characters can change benchmark identities.
+                let report_candidate = std::str::from_utf8(&raw[..error.valid_up_to()])
+                    .is_ok_and(|prefix| prefix.trim_start().starts_with('{'));
+                if report_candidate {
+                    return Err(format!("benchmark JSON is not valid UTF-8: {error}"));
+                }
+                continue;
+            }
+        };
+        if !line.starts_with('{') {
+            continue;
+        }
         let header: Header = deser_json::from_str(line)
             .map_err(|error| format!("invalid benchmark JSON: {error}"))?;
         let Some(schema) = header.schema else {
@@ -430,7 +449,7 @@ fn parse_benchmark_reports(stdout: &str) -> Result<BenchmarkReport, String> {
         }
     }
     if report_count == 0 {
-        return Err(format!("could not parse benchmark JSON\n{stdout}"));
+        return Err(format!("could not parse benchmark JSON\n{}", String::from_utf8_lossy(stdout)));
     }
     Ok(BenchmarkReport { schema: BASELINE_SCHEMA, benchmarks })
 }
@@ -931,9 +950,7 @@ fn syscalls(arguments: Vec<OsString>) -> Result<(), String> {
             _ => return Err(argument.unexpected().to_string()),
         }
     }
-    let root = options
-        .root
-        .unwrap_or_else(|| env::current_dir().expect("current directory is available"));
+    let root = resolve_root(options.root)?;
     run_syscall_diagnostic(
         &root,
         options.sample_count,
@@ -1345,7 +1362,7 @@ mod tests {
             assert!(error.contains(expected), "{error}");
             assert_eq!(fs::read(&files.candidate).unwrap(), previous);
         }
-        let error = parse_benchmark_reports("{\"schema\":1,\"benchmarks\":[{\"name\":\"invalid\"}]}\n").unwrap_err();
+        let error = parse_benchmark_reports(b"{\"schema\":1,\"benchmarks\":[{\"name\":\"invalid\"}]}\n").unwrap_err();
         assert!(error.contains("invalid benchmark report"), "{error}");
     }
 
@@ -1673,7 +1690,7 @@ mod tests {
     fn duplicate_reports_identify_the_first_repeated_name() {
         let duplicate = report(vec![benchmark("z", 1), benchmark("a", 1), benchmark("z", 2), benchmark("a", 2)]);
         let json = deser_json::to_string(&duplicate).unwrap();
-        assert_eq!(parse_benchmark_reports(&json).unwrap_err(), "duplicate benchmark identity \"z\"");
+        assert_eq!(parse_benchmark_reports(json.as_bytes()).unwrap_err(), "duplicate benchmark identity \"z\"");
         assert_eq!(aggregate_reports(&[duplicate]).unwrap_err(), "measured run 1 has duplicate benchmark identity \"z\"");
     }
 

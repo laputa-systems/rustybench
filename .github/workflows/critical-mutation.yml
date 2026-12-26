@@ -61,7 +61,7 @@ jobs:
           target: native-aarch64-unknown-linux-musl
       - uses: taiki-e/install-action@v2.91.10
         with:
-          tool: cargo-mutants@27.1.0
+          tool: cargo-binstall@1.31.0,cargo-mutants@27.1.0
       - name: Mutation selection, timeout controls and product trial
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

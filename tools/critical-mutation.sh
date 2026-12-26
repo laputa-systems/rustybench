@@ -75,7 +75,12 @@ make_diff() {
 make_diff "$actual" > "$work/diff-positive.patch"
 cargo mutants "${args[@]}" --in-diff "$work/diff-positive.patch" --list --json > "$work/diff-positive.json"
 jq -r '.[].name' "$work/diff-positive.json" | LC_ALL=C sort > "$work/diff-positive.txt"
-grep -E "^src/benchmark/mod\.rs:${line}:" "$work/critical.txt" > "$work/diff-expected.txt"
+# A whole-function replacement starts earlier but overlaps this line;
+# use actual mutation spans, not the line number embedded in the name.
+jq -r --argjson line "$line" '
+    .[] | select(.file == "src/benchmark/mod.rs" and
+        .span.start.line <= $line and .span.end.line >= $line) | .name
+' "$work/critical.json" | LC_ALL=C sort > "$work/diff-expected.txt"
 test -s "$work/diff-expected.txt"
 cmp "$work/diff-positive.txt" "$work/diff-expected.txt"
 test "$(wc -l < "$work/diff-positive.txt")" -lt "$(wc -l < "$work/critical.txt")"

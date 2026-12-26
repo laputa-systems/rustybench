@@ -879,6 +879,9 @@ mod tests {
             "terse" => runner.run_action(Action::ListTerse),
             "human" => runner.run_benches(),
             "json" => {
+                // libtest may print the test name and progress marker without
+                // a newline. Keep the actual report on its own line in this probe.
+                println!();
                 runner.output_format = OutputFormat::Json;
                 runner.run_benches();
             }

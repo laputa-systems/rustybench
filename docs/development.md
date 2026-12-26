@@ -45,3 +45,15 @@ than introducing an unqualified XSH dependency for this diagnostic alone.
 
 The repository's supported targets, public names, timing backend, and schema
 constraints are summarized in [AGENTS.md](../AGENTS.md).
+
+
+The first native ARM-musl full-library mutation baseline exposed a test-only
+framing failure, independently reproduced on unchanged `b518634c`. In the
+[diagnostic run](https://github.com/laputa-systems/rustybench/actions/runs/52002930027/job/160787176096),
+both pre-change and candidate parent tests exited 101; the ignored JSON child
+probe exited 0 and emitted a valid schema-1 report for both identities, but
+musl's libtest progress prefix appeared on the same line as that report. The
+test's whole-line parser therefore found no JSON. The probe now puts the report
+on its own line; the parser, product report format, ordinary full tests, and
+full native mutation baseline remain unchanged. The corrected native trial
+must establish the actual outcome.

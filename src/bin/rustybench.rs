@@ -10,7 +10,7 @@ use std::{
 
 use lexopt::{Parser, prelude::*};
 use deser::{Deserialize, Serialize};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 const BASELINE_SCHEMA: u32 = 1;
 const SYSCALL_SCHEMA: u32 = 1;
@@ -408,7 +408,7 @@ fn parse_benchmark_reports(stdout: &str) -> Result<BenchmarkReport, String> {
     }
 
     let mut benchmarks = Vec::new();
-    let mut names = std::collections::BTreeSet::new();
+    let mut names = FxHashSet::default();
     let mut report_count = 0;
     for line in stdout.lines().map(str::trim).filter(|line| line.starts_with('{')) {
         let header: Header = deser_json::from_str(line)
@@ -446,10 +446,10 @@ fn format_command_failure(command: &[OsString], output: &std::process::Output) -
 }
 
 fn aggregate_reports(reports: &[BenchmarkReport]) -> Result<Vec<BaselineRecord>, String> {
-    let mut expected: Option<std::collections::BTreeSet<&str>> = None;
+    let mut expected: Option<FxHashSet<&str>> = None;
     let mut values: FxHashMap<String, Vec<BenchmarkRecord>> = FxHashMap::default();
     for (index, report) in reports.iter().enumerate() {
-        let mut names = std::collections::BTreeSet::new();
+        let mut names = FxHashSet::default();
         for record in &report.benchmarks {
             if !names.insert(record.name.as_str()) {
                 return Err(format!("measured run {} has duplicate benchmark identity {:?}", index + 1, record.name));
@@ -460,8 +460,10 @@ fn aggregate_reports(reports: &[BenchmarkReport]) -> Result<Vec<BaselineRecord>,
         }
         if let Some(expected) = &expected {
             if &names != expected {
-                let missing: Vec<_> = expected.difference(&names).copied().collect();
-                let added: Vec<_> = names.difference(expected).copied().collect();
+                let mut missing: Vec<_> = expected.difference(&names).copied().collect();
+                let mut added: Vec<_> = names.difference(expected).copied().collect();
+                missing.sort_unstable();
+                added.sort_unstable();
                 return Err(format!("measured run {} has a different benchmark inventory: missing {missing:?}, added {added:?}", index + 1));
             }
         } else {
@@ -1656,6 +1658,36 @@ mod tests {
         assert_eq!(records[0].run_median_ns, Some(vec![100, 300, 200]));
         assert_eq!(records[1].name, "stable");
         assert_eq!(records[1].median_ns, 20);
+    }
+
+    #[test]
+    fn aggregate_reports_sorts_inventory_diagnostics() {
+        let error = aggregate_reports(&[
+            report(vec![benchmark("z", 1), benchmark("a", 1), benchmark("shared", 1)]),
+            report(vec![benchmark("y", 1), benchmark("b", 1), benchmark("shared", 1)]),
+        ]).unwrap_err();
+        assert_eq!(error, "measured run 2 has a different benchmark inventory: missing [\"a\", \"z\"], added [\"b\", \"y\"]");
+    }
+
+    #[test]
+    fn duplicate_reports_identify_the_first_repeated_name() {
+        let duplicate = report(vec![benchmark("z", 1), benchmark("a", 1), benchmark("z", 2), benchmark("a", 2)]);
+        let json = deser_json::to_string(&duplicate).unwrap();
+        assert_eq!(parse_benchmark_reports(&json).unwrap_err(), "duplicate benchmark identity \"z\"");
+        assert_eq!(aggregate_reports(&[duplicate]).unwrap_err(), "measured run 1 has duplicate benchmark identity \"z\"");
+    }
+
+    #[test]
+    fn aggregate_reports_uses_upper_median_for_even_runs() {
+        let records = aggregate_reports(&[
+            report(vec![benchmark("z", 30), benchmark("a", 40)]),
+            report(vec![benchmark("a", 10), benchmark("z", 20)]),
+        ]).unwrap();
+        assert_eq!(records.iter().map(|record| record.name.as_str()).collect::<Vec<_>>(), ["a", "z"]);
+        assert_eq!(records[0].median_ns, 40);
+        assert_eq!(records[0].run_median_ns, Some(vec![40, 10]));
+        assert_eq!(records[1].median_ns, 30);
+        assert_eq!(records[1].run_median_ns, Some(vec![30, 20]));
     }
 
     #[test]

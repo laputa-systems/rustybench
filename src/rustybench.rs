@@ -112,6 +112,7 @@ impl Rustybench {
         EntryTree::retain(&mut tree, &self.bench_options, |entry_path| self.filter(entry_path));
 
         if tree.is_empty() {
+            self.print_report(action, Vec::new());
             return Ok(());
         }
 
@@ -161,6 +162,11 @@ impl Rustybench {
             "",
         )?;
 
+        self.print_report(action, report);
+        Ok(())
+    }
+
+    fn print_report(&self, action: Action, report: Vec<BenchmarkRecord>) {
         if self.output_format == OutputFormat::Json && action.is_bench() {
             println!(
                 "{}",
@@ -168,7 +174,6 @@ impl Rustybench {
                     .expect("benchmark report serializes")
             );
         }
-        Ok(())
     }
 
     fn run_tree_list(

@@ -65,8 +65,9 @@ metric ceilings and requires the same names in both files. Both commands
 require unique benchmark names within each file.
 
 Collection combines every schema-1 report emitted by a command, including
-reports from multiple benchmark targets. Duplicate benchmark names and invalid
-reports fail collection before replacing the baseline.
+reports from multiple benchmark targets. Duplicate benchmark names, invalid JSON reports and malformed UTF-8 in JSON
+report lines fail collection before replacing the baseline. Unrelated text
+lines remain ignored.
 
 Every measured command must report the same benchmark inventory exactly once,
 with nonzero samples and iterations for each entry. Missing or added entries
@@ -91,6 +92,8 @@ for the `rustybench` tool itself.
 `rustybench syscalls` exposes a Linux-only Docker and `strace` diagnostic with
 defaults of 10 samples and 100 iterations. It requires Docker and `SYS_PTRACE`.
 The image is built from `--root` on the host before container commands run.
+Both `baseline` and `syscalls` report current-directory lookup errors if
+`--root` was omitted.
 The diagnostic consumes the runner's terse listing, respects ignored entries,
 and traces each full leaf identity with `--exact`. Missing begin or end markers
 fail collection. Its output is a human table or diagnostic JSON, separate from

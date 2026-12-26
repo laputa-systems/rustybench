@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf, process::{Command, Output}};
+use std::{fs, io::Write, path::PathBuf, process::{Command, Output}};
 use deser::Deserialize;
 
 mod a { pub struct Widget; }
@@ -36,7 +36,7 @@ struct Baseline { benchmarks: Vec<Record>, measured_runs: u32 }
 struct Record { name: String, run_median_ns: Option<Vec<u64>> }
 
 #[derive(Deserialize)]
-struct Report { benchmarks: Vec<Record> }
+struct Report { schema: u32, benchmarks: Vec<Record> }
 
 struct Scratch(PathBuf);
 impl Drop for Scratch {
@@ -51,6 +51,10 @@ fn success(output: Output) -> Vec<u8> {
 fn quote(value: &str) -> String { format!("'{}'", value.replace('\'', "'\\''")) }
 
 fn main() {
+    if let Some(path) = std::env::var_os("RUSTYBENCH_FIXTURE_REPORT") {
+        std::io::stdout().write_all(&fs::read(path).unwrap()).unwrap();
+        return;
+    }
     if std::env::var_os("RUSTYBENCH_FIXTURE_CHILD").is_some() {
         rustybench::Rustybench::from_args().main();
         return;
@@ -86,8 +90,21 @@ fn main() {
         let json = success(Command::new(&executable).env("RUSTYBENCH_FIXTURE_CHILD", "1")
             .args(["--bench", "--format", "json", "--sample-count", "1", "--sample-size", "1", "--exact", name]).output().unwrap());
         let report: Report = deser_json::from_str(std::str::from_utf8(&json).unwrap()).unwrap();
+        assert_eq!(report.schema, 1);
         assert_eq!(report.benchmarks.len(), 1, "{name}");
         assert_eq!(report.benchmarks[0].name, name);
+    }
+
+    let unmatched = "definitely_no_matching_benchmark";
+    let empty = success(Command::new(&executable).env("RUSTYBENCH_FIXTURE_CHILD", "1")
+        .args(["--bench", "--format", "json", "--exact", unmatched]).output().unwrap());
+    let empty: Report = deser_json::from_str(std::str::from_utf8(&empty).unwrap()).unwrap();
+    assert_eq!(empty.schema, 1);
+    assert!(empty.benchmarks.is_empty());
+    for flags in [["--bench", "--format", "human"], ["--list", "--format", "terse"], ["--test", "--format", "json"]] {
+        let stdout = success(Command::new(&executable).env("RUSTYBENCH_FIXTURE_CHILD", "1")
+            .args(flags).args(["--exact", unmatched]).output().unwrap());
+        assert!(stdout.is_empty(), "unexpected empty selection output: {stdout:?}");
     }
 
     let human = success(Command::new(&executable).env("RUSTYBENCH_FIXTURE_CHILD", "1")
@@ -111,6 +128,48 @@ fn main() {
     let candidate = scratch.0.join("candidate.json");
     fs::write(&candidate, fs::read(&budget).unwrap()).unwrap();
     let tool = env!("CARGO_BIN_EXE_rustybench");
+    let unicode_baseline = scratch.0.join("unicode-baseline.json");
+    let fixture_report = scratch.0.join("unicode-report.json");
+    let prefix = br#"{"schema":1,"benchmarks":[{"name":"caf"#;
+    let suffix = br#"","median_ns":1,"alloc_count":0,"alloc_bytes":0,"max_alloc_count":0,"max_alloc_bytes":0,"sample_count":1,"iter_count":1}]}"#;
+    let collect_utf8 = || Command::new(tool)
+        .args(["baseline", "--quiet", "--fast", "--baseline"]).arg(&unicode_baseline)
+        .arg("--").arg(&executable).env("RUSTYBENCH_FIXTURE_REPORT", &fixture_report)
+        .output().unwrap();
+    // Unrelated diagnostic bytes remain ignorable even with a non-ASCII report.
+    fs::write(&fixture_report, [&b"\xff unrelated diagnostic\n"[..], prefix, "é".as_bytes(), suffix, b"\n"].concat()).unwrap();
+    success(collect_utf8());
+    let original = fs::read(&unicode_baseline).unwrap();
+    let typed: Baseline = deser_json::from_str(std::str::from_utf8(&original).unwrap()).unwrap();
+    assert_eq!(typed.benchmarks[0].name, "café");
+    fs::write(&fixture_report, [&prefix[..], b"\xff", suffix, b"\n"].concat()).unwrap();
+    let malformed = collect_utf8();
+    assert_eq!(malformed.status.code(), Some(2), "{malformed:?}");
+    assert!(String::from_utf8_lossy(&malformed.stderr).contains("not valid UTF-8"), "{malformed:?}");
+    assert_eq!(fs::read(&unicode_baseline).unwrap(), original);
+
+    if cfg!(target_os = "linux") {
+        for (command, arg) in [("baseline", "--print-path"), ("syscalls", "")] {
+            let vanished = scratch.0.join("vanished");
+            fs::create_dir(&vanished).unwrap();
+            let status = Command::new("sh")
+                .args(["-c", "cd \"$1\" && rmdir \"$1\" && shift && exec \"$@\"", "sh"])
+                .arg(&vanished).arg(tool).arg(command)
+                .args((!arg.is_empty()).then_some(arg)).output().unwrap();
+            assert_eq!(status.status.code(), Some(2), "{status:?}");
+            assert!(String::from_utf8_lossy(&status.stderr).contains("could not determine current directory"), "{status:?}");
+            assert!(status.stdout.is_empty());
+            assert!(!String::from_utf8_lossy(&status.stderr).contains("panicked"));
+        }
+        let vanished = scratch.0.join("vanished");
+        fs::create_dir(&vanished).unwrap();
+        let stdout = success(Command::new("sh")
+            .args(["-c", "cd \"$1\" && rmdir \"$1\" && shift && exec \"$@\"", "sh"])
+            .arg(&vanished).args([tool, "baseline", "--root"]).arg(&scratch.0)
+            .arg("--print-path").output().unwrap());
+        assert!(String::from_utf8(stdout).unwrap().starts_with(scratch.0.join("benches").to_str().unwrap()));
+    }
+
     success(Command::new(tool).arg("check").arg(&budget).arg(&candidate).output().unwrap());
     let over = String::from_utf8(fs::read(&candidate).unwrap()).unwrap().replace("\"median_ns\":10", "\"median_ns\":11");
     fs::write(&candidate, over).unwrap();

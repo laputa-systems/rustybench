@@ -1,0 +1,82 @@
+name: critical statistics mutation
+
+on:
+  pull_request:
+    paths:
+      - src/benchmark/mod.rs
+      - src/benchmark/tests.rs
+      - src/stats/sample.rs
+      - src/util/mod.rs
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .cargo/**
+      - .github/tools.lock.json
+      - .github/workflows/critical-mutation.yml
+      - tools/critical-mutation.sh
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event.pull_request.number }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  critical:
+    name: Critical statistics mutation (native ARM64 musl)
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      CARGO_BUILD_TARGET: aarch64-unknown-linux-musl
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_BUILD_JOBS: 2
+      RUST_TEST_THREADS: 1
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the pinned native target
+        run: |
+          test "$(uname -m)" = aarch64
+          rustup show active-toolchain
+          rustup target add "$CARGO_BUILD_TARGET"
+          rustc --print cfg --target "$CARGO_BUILD_TARGET"
+      - uses: laputa-systems/buildlib/setup@v0.17.0
+        with:
+          tools: kache
+          lock: .github/tools.lock.json
+          install-musl-loader: 'false'
+      - id: repomod-kache
+        uses: laputa-systems/buildlib/kache-restore@v0.17.0
+        with:
+          target: native-aarch64-unknown-linux-musl
+      - uses: taiki-e/install-action@v2.91.10
+        with:
+          tool: cargo-binstall@1.31.0,cargo-mutants@27.1.0
+      - name: Mutation selection, timeout controls and product trial
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash tools/critical-mutation.sh "$BASE"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: critical-statistics-mutation
+          path: |
+            .work/critical-mutations/
+            !.work/critical-mutations/**/timeout-control/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - uses: laputa-systems/buildlib/kache-save@v0.17.0
+        with:
+          key: ${{ steps.repomod-kache.outputs.key }}
+          cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}

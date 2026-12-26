@@ -589,9 +589,97 @@ fn alloc_median_follows_allocation_order_not_time_order() {
     assert_eq!(record.max_alloc_count, 10);
     assert_eq!(record.max_alloc_bytes, 10);
 
+    // The slowest sample allocated 10 objects/bytes over two iterations.
+    let slowest_alloc = stats.alloc_tallies.get(AllocOp::Alloc);
+    assert_eq!(slowest_alloc.count.slowest, 5.0);
+    assert_eq!(slowest_alloc.size.slowest, 5.0);
+
     bench_context.samples.time_samples.push(TimeSample { duration: FineDuration { picos: 800 } });
     let stats = bench_context.compute_stats().unwrap();
     assert_eq!(stats.time.median.picos, 250);
+}
+
+#[test]
+fn sample_stats_keep_time_order_counters_and_allocation_order_distinct() {
+    let options = BenchOptions::default();
+    let shared = SharedContext {
+        action: Action::Bench,
+        thread_pool: ThreadPool::new(),
+    };
+    let mut context = BenchContext::new(
+        &shared,
+        &options,
+        NonZeroUsize::new(1).unwrap(),
+    ).unwrap();
+    assert!(matches!(
+        context.compute_stats(),
+        Err("benchmark collected no samples; increase the maximum time")
+    ));
+
+    context.samples.sample_size = 2;
+    context.counters.set_counter(AnyCounter::bytes(12));
+    context.counters.set_input_counter(|value: &u64| ItemsCount::new(*value));
+    // Chronological order deliberately differs from timing and allocation order.
+    let rows = [
+        (600, Some((10, 50, 4, 40, 2, 20)), 90),
+        (200, Some((1000, 10000, 8, 80, 6, 60)), 10),
+        (400, Some((5, 150, 2, 200, 4, 8)), 30),
+        (1000, None, 50),
+    ];
+    for (index, (duration, alloc, items)) in rows.into_iter().enumerate() {
+        context.samples.time_samples.push(TimeSample {
+            duration: FineDuration { picos: duration },
+        });
+        context.counters.push_counter(AnyCounter::items(items));
+        if let Some((peak_count, peak_size, count, size, freed_count, freed_size)) = alloc {
+            context.samples.alloc_info_by_sample.insert(
+                index as u32,
+                ThreadAllocInfo {
+                    tallies: AllocOpMap {
+                        values: AllocOp::ALL.map(|op| match op {
+                            AllocOp::Alloc => AllocTally { count, size },
+                            AllocOp::Dealloc => AllocTally { count: freed_count, size: freed_size },
+                            _ => AllocTally::default(),
+                        }),
+                    },
+                    max_count: peak_count,
+                    max_size: peak_size,
+                    ..Default::default()
+                },
+            );
+        }
+    }
+
+    let stats = context.compute_stats().unwrap();
+    assert_eq!((stats.sample_count, stats.iter_count), (4, 8));
+    assert_eq!(
+        (stats.time.fastest.picos, stats.time.slowest.picos, stats.time.median.picos, stats.time.mean.picos),
+        (100, 500, 250, 275),
+    );
+
+    let values = |set: &StatsSet<f64>| (set.fastest, set.slowest, set.median, set.mean);
+    assert_eq!(values(&stats.max_alloc.count), (1000.0, 0.0, 7.5, 253.75));
+    assert_eq!(values(&stats.max_alloc.size), (10000.0, 0.0, 100.0, 2550.0));
+    let alloc = stats.alloc_tallies.get(AllocOp::Alloc);
+    assert_eq!(values(&alloc.count), (4.0, 0.0, 1.5, 1.75));
+    assert_eq!(values(&alloc.size), (40.0, 0.0, 30.0, 40.0));
+    let freed = stats.alloc_tallies.get(AllocOp::Dealloc);
+    assert_eq!(values(&freed.count), (3.0, 0.0, 1.5, 1.5));
+    assert_eq!(values(&freed.size), (30.0, 0.0, 7.0, 11.0));
+    for op in [AllocOp::Grow, AllocOp::Shrink] {
+        let tally = stats.alloc_tallies.get(op);
+        assert_eq!(values(&tally.count), (0.0, 0.0, 0.0, 0.0));
+        assert_eq!(values(&tally.size), (0.0, 0.0, 0.0, 0.0));
+    }
+
+    let counter = |kind| {
+        let counts = stats.get_counts(kind).unwrap();
+        (counts.fastest, counts.slowest, counts.median, counts.mean)
+    };
+    assert_eq!(counter(KnownCounterKind::Bytes), (12, 12, 12, 12));
+    assert_eq!(counter(KnownCounterKind::Items), (10, 50, 60, 45));
+    assert!(stats.get_counts(KnownCounterKind::Chars).is_none());
+    assert!(stats.get_counts(KnownCounterKind::Cycles).is_none());
 }
 
 #[test]

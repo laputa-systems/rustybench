@@ -9,7 +9,9 @@ object to stdout:
 cargo bench --bench example -- --format json
 ```
 
-The report has a `schema` number and a `benchmarks` array. Each record contains
+The report has a `schema` number and a `benchmarks` array. A successful timed
+JSON selection with no matching benchmarks emits schema 1 with an empty array;
+human, list, and untimed selections retain their usual output. Each record contains
 `name`, `median_ns`, `alloc_count`, `alloc_bytes`, `max_alloc_count`,
 `max_alloc_bytes`, `sample_count`, and `iter_count`. Time is rounded to integer
 nanoseconds. `alloc_count` and `alloc_bytes` summarize per-iteration allocations.

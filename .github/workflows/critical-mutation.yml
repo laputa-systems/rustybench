@@ -62,6 +62,51 @@ jobs:
       - uses: taiki-e/install-action@v2.91.10
         with:
           tool: cargo-binstall@1.31.0,cargo-mutants@27.1.0
+      - name: Diagnose the unchanged ARM musl runner baseline (one-shot)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          root=$PWD
+          out="$root/.work/critical-mutations/base-comparison"
+          mkdir -p "$out" "$root/.work/tmp"
+          export TMPDIR="$root/.work/tmp"
+          git worktree add --detach "$root/.work/native-baseline" "$BASE"
+          for label in base candidate; do
+            checkout="$root"
+            if [ "$label" = base ]; then checkout="$root/.work/native-baseline"; fi
+            (
+              cd "$checkout"
+              git rev-parse HEAD > "$out/$label.sha"
+              rustc -vV > "$out/$label.toolchain"
+              export CARGO_TARGET_DIR="$root/.work/diagnose-$label-target"
+              result=0
+              timeout --kill-after=5s 90s cargo test --locked --lib -- --exact \
+                rustybench::tests::resolved_type_identities_survive_runner_output --nocapture \
+                > "$out/$label-parent.stdout" 2> "$out/$label-parent.stderr" || result=$?
+              printf '%s parent exit: %s\n' "$label" "$result" | tee "$out/$label-parent.status"
+              for format in terse json human; do
+                result=0
+                RUSTYBENCH_PROBE_FORMAT="$format" timeout --kill-after=5s 30s cargo test --locked --lib -- \
+                  --exact rustybench::tests::collision_output_probe --ignored --nocapture \
+                  > "$out/$label-$format.stdout" 2> "$out/$label-$format.stderr" || result=$?
+                printf '%s child %s exit: %s\n' "$label" "$format" "$result" | tee "$out/$label-$format.status"
+              done
+            )
+          done
+          (
+            cd "$root/.work/native-baseline"
+            unset CARGO_TARGET_DIR
+            mkdir "$out/base-mutants"
+            selection=(--file src/benchmark/mod.rs --re '^src/benchmark/mod.rs:1348:28: replace / with \* in .*::compute_stats$')
+            cargo mutants "${selection[@]}" --list --json > "$out/base-mutants-selected.json"
+            jq -e 'length == 1' "$out/base-mutants-selected.json"
+            result=0
+            timeout --kill-after=5s 120s cargo mutants "${selection[@]}" --baseline run --jobs 2 \
+              --timeout 25 --build-timeout 180 --output "$out/base-mutants" -- \
+              --locked --lib -- -Zunstable-options --fail-fast --test-threads=1 || result=$?
+            printf 'base cargo-mutants exit: %s\n' "$result" | tee "$out/base-mutants.status"
+            jq '{total_mutants,baseline:[.outcomes[]|select(.scenario=="Baseline")|.summary]}' "$out/base-mutants/mutants.out/outcomes.json"
+          )
       - name: Mutation selection, timeout controls and product trial
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

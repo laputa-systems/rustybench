@@ -49,7 +49,7 @@ The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work.
   `comparisons_and_following_options_register_independently`, and compile-fail doctests.
 - `make test` and `make lint` passed on macOS ARM64 with pinned
   nightly 2026-11-09. The empty-target test took 191.75 s and the
-  warm repeat took 18.46 s. Clippy took 123.13 s. These observations
+  warm repeat took 18.46 s. These observations
   include shared host load. CI runs `make test` on Linux ARM64 and macOS.
 - Full installed help and Docker strace execution await separate qualification.
 - `make coverage` reports 83.57% lines and 75.28% branches after this audit;

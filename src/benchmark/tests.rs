@@ -97,7 +97,6 @@ fn make_string() -> String {
     ('a'..='z').collect()
 }
 
-#[allow(clippy::unused_unit)]
 mod run_count {
     use super::*;
 

@@ -4,15 +4,7 @@
 #![feature(cfg_version)]
 #![cfg_attr(not(version("1.101")), feature(allocator_api))]
 #![warn(missing_docs)]
-#![allow(
-    unknown_lints,
-    unused_unsafe,
-    clippy::needless_doctest_main,
-    clippy::needless_lifetimes,
-    clippy::new_without_default,
-    clippy::type_complexity,
-    clippy::missing_transmute_annotations
-)]
+#![allow(unknown_lints, unused_unsafe)]
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 compile_error!("rustybench supports macOS and Linux only");

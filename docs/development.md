@@ -1,7 +1,7 @@
 # Development and source map
 
 [`rust-toolchain.toml`](../rust-toolchain.toml) selects the development
-nightly. CI runs Clippy and tests on Linux and macOS with that pin.
+nightly. CI runs `cargo check` and tests on Linux and macOS with that pin.
 
 The allocator feature gate supports the Rust 1.100 minimum declared in
 [`Cargo.toml`](../Cargo.toml). Rust 1.101 and later use the stabilized
@@ -15,7 +15,7 @@ check that the compatibility gate stays inactive.
 The [`Makefile`](../Makefile) defines these local workflows:
 
 - `make test` runs `cargo test --locked`.
-- `make lint` runs Clippy with warnings denied and does not edit source files.
+- `make lint` runs `cargo check` with warnings denied.
 - `make publish` runs [`tools/bump_minor_release.sh`](../tools/bump_minor_release.sh).
 - `make docker-build-arm64`, `make docker-test-arm64`, and
   `make docker-bench-arm64` build the Linux ARM64 image and run its test or

@@ -224,7 +224,7 @@ impl AttrOptions {
         let ignored = if ignored { "ignore: Some(true)," } else { "" };
 
         format_tokens(format!(
-            "Some(::std::sync::LazyLock::new(|| {{ #[allow(clippy::needless_update)] {}::BenchOptions {{ {options} {ignored} {} ..::std::default::Default::default() }} }}))",
+            "Some(::std::sync::LazyLock::new(|| {{ {}::BenchOptions {{ {options} {ignored} {} ..::std::default::Default::default() }} }}))",
             self.private_mod,
             tokens::display(&self.counters)
         ))

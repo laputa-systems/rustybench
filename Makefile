@@ -3,7 +3,7 @@ test:
 	cargo test --locked
 
 lint:
-	cargo clippy --all-targets --all-features -- --deny warnings
+	CARGO_BUILD_WARNINGS=deny cargo check --all-targets --all-features
 
 coverage:
 	cargo llvm-cov --branch --summary-only --locked

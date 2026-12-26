@@ -1,5 +1,3 @@
-#![allow(clippy::too_many_arguments)]
-
 use std::{borrow::Cow, cell::RefCell, fmt, time::Duration};
 
 use regex_lite::Regex;

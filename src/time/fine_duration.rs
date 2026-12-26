@@ -289,7 +289,6 @@ mod tests {
         test(3, 3, 3);
     }
 
-    #[allow(clippy::zero_prefixed_literal)]
     mod fmt {
         use super::*;
 

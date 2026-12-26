@@ -589,6 +589,11 @@ fn alloc_median_follows_allocation_order_not_time_order() {
     assert_eq!(record.max_alloc_count, 10);
     assert_eq!(record.max_alloc_bytes, 10);
 
+    // The slowest sample allocated 10 objects/bytes over two iterations.
+    let slowest_alloc = stats.alloc_tallies.get(AllocOp::Alloc);
+    assert_eq!(slowest_alloc.count.slowest, 5.0);
+    assert_eq!(slowest_alloc.size.slowest, 5.0);
+
     bench_context.samples.time_samples.push(TimeSample { duration: FineDuration { picos: 800 } });
     let stats = bench_context.compute_stats().unwrap();
     assert_eq!(stats.time.median.picos, 250);

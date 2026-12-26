@@ -1,13 +1,5 @@
 Prefix: RUST
 Next: 42
-### RUST-40 · P2 · Qualify mutation testing for critical code
-
-- **Area:** tests
-- **Where:** src/benchmark/mod.rs; test suites; Makefile
-- **Problem:** Unproven: the bounded median mutation trial does not qualify diff-based mutant selection or a retained mutation gate, and the previous test-work acceptance called for undispositioned critical-code survivors to be resolved.
-- **Recommendation:** Qualify diff-based selection and timeouts on critical code, disposition survivors, and qualify a retained gate where the required tools are available; do not count missing gates or unconfirmed timeouts as passes.
-- **Fix with:** test-audit
-- **Effort:** M
 
 ### RUST-41 · P2 · Qualify the warm test suite cost comparison
 

@@ -58,8 +58,7 @@ the expected-name assertion and exposed the same prefix on the first terse
 listing line, also visible in both exact diagnostic child outputs. The probe
 now separates each format's actual output from libtest's prefix, not just JSON.
 The parsers, assertions, product report format, ordinary full tests, and full
-native mutation baseline remain unchanged. The corrected native trial
-must establish the actual outcome.
+native mutation baseline remain unchanged.
 
 
 [The first complete native product trial](https://github.com/laputa-systems/rustybench/actions/runs/52004384175/job/160791874150)
@@ -74,4 +73,29 @@ expects zero for its slowest sample, so those arithmetic changes were not
 distinguished there. The existing nonzero slowest sample allocates ten
 objects/bytes across two iterations; two literal 5.0 assertions protect that
 contract independently while retaining the sparse scenario. The exact rerun
-must confirm all four misses are resolved.
+confirmed that all four prior misses are caught.
+
+[The retained native gate](https://github.com/laputa-systems/rustybench/actions/runs/52005308069/job/160794782715)
+at `bca475035351b9d44cca57dd5bc6e0b3086a97af`, merged as
+`250c7b63c34146e191311a6c44339e5efc530e2f` with identical Git tree,
+ran on native Linux ARM64 musl with cargo-mutants 27.1.0. The full
+unmutated library suite passed (106 passed, four existing ignores), the
+real added-side diff selected exactly three overlapping mutants and rejected
+the intentionally wrong preimage, and the isolated timeout fixture timed out
+at both two and five seconds with a passing unmutated baseline.
+
+The full critical inventory was byte-identical to the first product trial:
+37 `compute_stats`, nine `slice_middle`, four `iter_count`, one
+`total_duration`, and two `sorted_samples` mutants. All 53 selected
+mutants have outcome records: 44 caught, nine compiler-unviable, zero
+missed, and zero timeouts. The only four changed outcomes were the four
+allocation-normalization survivors, each now failing the nonzero allocation
+fixture's assertions. The nine unviable cases were actual compiler
+rejections, not passing assertions; the two timeout controls are separate
+from product outcomes. The raw retained artifact 17934586225 has SHA-256
+`17d7821e4a123cda1d0e518d756a6e687c9186412f1636c069fd542faa109ac6`.
+
+This exact qualification job took 214 seconds from start to completion,
+including setup; the mutation phase took 188 seconds. That is one observed
+run, not a p90 or the separate warm-test-budget qualification. The ordinary
+Linux GNU, macOS and lint checks also passed on the exact tested merge tree.

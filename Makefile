@@ -1,14 +1,18 @@
 test:
 	python3 tests/bench_driver.py
-	cargo test --locked
+	$(CARGO) test --locked
 
 lint:
-	CARGO_BUILD_WARNINGS=deny cargo check --all-targets --all-features
+	CARGO_BUILD_WARNINGS=deny $(CARGO) check --all-targets --all-features
 
 coverage:
 	cargo llvm-cov --branch --summary-only --locked
 
 .PHONY: test lint coverage publish
+
+# Builds use Forge when it is on PATH (the buildlib forge tool installs it),
+# and plain cargo otherwise.
+CARGO ?= $(if $(shell command -v forge 2>/dev/null),forge,cargo)
 
 publish:
 	./tools/bump_minor_release.sh
@@ -22,7 +26,7 @@ docker-build-arm64:
 
 docker-test-arm64: docker-build-arm64
 	docker run --rm -v "$(CURDIR):/workspace" -w /workspace "$(DOCKER_IMAGE)" \
-		cargo test --workspace --quiet
+		$(CARGO) test --workspace --quiet
 
 docker-bench-arm64: docker-build-arm64
 	docker run --rm -v "$(CURDIR):/workspace" -w /workspace "$(DOCKER_IMAGE)" \

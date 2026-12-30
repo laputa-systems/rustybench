@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/rustybench",
+    "id": "RUST-41"
+  },
+  "title": "Qualify the warm test suite cost comparison",
+  "priority": "P2",
+  "state": "open",
+  "problem": "Unproven: the warm test suite cost comparison has not been measured on a qualified host, so the test cost budget has not been established. Where: Makefile; AGENTS.md verification.",
+  "recommendation": "Compare warm suite costs on a host passing perf-gate-ready before and immediately after measurement, and assess the result against the observed spread.",
+  "scope": [
+    "Makefile",
+    "AGENTS.md"
+  ]
+}

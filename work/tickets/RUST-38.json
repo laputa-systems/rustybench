@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/rustybench",
+    "id": "RUST-38"
+  },
+  "title": "Measure harness and allocation profiler overhead",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The ignored controls time operations after runner calibration, not total per-sample harness cost, and the target does not install AllocProfiler. No matched profiler-on/off workload measures its cost or allocation growth; the historical macOS baselines do not supply this evidence.",
+  "recommendation": "Add a checked representative consumer and matched profiler-on/off and per-sample controls; define completed work, scope and host-qualified interleaved comparisons before setting a budget.",
+  "scope": [
+    "benches/bench.rs",
+    "docs/timing.md"
+  ]
+}

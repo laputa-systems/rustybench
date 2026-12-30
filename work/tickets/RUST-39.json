@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/rustybench",
+    "id": "RUST-39"
+  },
+  "title": "Qualify collector and baseline performance evidence",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Baseline collection records wall time but the existing target does not isolate CLI startup, collection, comparison or process-tree resource cost. The three historical macOS files do not share one inventory (two cover ordinary workloads, one covers ignored harness controls) and are not interleaved or qualified as budgets; raw process resources are not retained in baselines.",
+  "recommendation": "Add a checked realistic report corpus and separate collector, diff and check workloads; measure process-tree resources and interleaved reference pairs with a host gate and attribution tools before proposing limits.",
+  "scope": [
+    "benches/bench.rs",
+    "src/bin/rustybench.rs",
+    "docs/reports.md"
+  ]
+}
